@@ -1,39 +1,107 @@
-from datetime import datetime, timedelta
+from datetime import datetime, date, timedelta
 
-def study_time_distribute(tota_minutes, due_date, study_days_per_week=5):
-    """Distributing total study time across all available days before deadline"""
-    today = datetime.today().date()
+sleep_hrs = 8
+study_weekdays =  {0, 1, 2, 3, 4} #Mon-Fri; can be changed to include weekends.
+
+def due_date_parse(text):
+    """Turning 'MM/DD' into a date in the current (or next) year. Return None if invalid."""
+    today = date.today() #library call for the real date/time
+    try:
+        month, day = (int(p) for p in text.strip().split("/"))
+        due = date(today.year, month, day)
+        if due > today: #if already passed this year --> next year
+            due = date(today.year + 1, month, day)
+        return due
+    except ValueError:
+        return None
+
+def study_time_dist(hours_needed, due_date, daily_cap):
+    """Divides hrs across days before deadline, returns (schedule, error_msg);
+    when only one of them is None"""
+    today = date.today()
     days_left = (due_date - today).days
-
     if days_left <= 0:
-        return {"error": "Deadline has passed, or it is today."}
+        return None, "The deadline has passed, or, it is today."
+    study_days = [today + timedelta(days=i)]
 
-    #Counting days the user is actually studying
-    available_days = 0
     for i in range(days_left):
-        if (today + timedelta(days=i)).weekday() < study_days_per_week:
-            available_days += 1
-
-    if available_days == 0:
-        return {"error": "No study days before deadline!"}
-
-    per_day = round(total_minutes / available_days, 1)
-
-    #Building a schedule:
-    schedule = {}
-    for i in range(days_left):
-        day =  today + timedelta(days=i)
-        if day.weekday() < study_days_per_week:
-            schedule[day.strftime("%a %m %m")] = per_day
-    return schedule
+        if (today + timedelta(days=i)).weekday() in study_weekdays:
+     if not study_days:
+         return None, "No study days before deadline!"
 
 
-#Existing calculation
-total_minutes = calculate_total_time(assignments, exams, difficulty)
+    per_day = hours_needed//len(study_days)
+    if per_day > daily_cap:
+        return None, (f"Needs {per_day} hrs/day but you only have"
+                      f"{daily_cap:.1f} available. Start earlier or free up some time.")
+    return {d.strftime("%a %m %m"): round(per_day, 1) for d in study_days}
 
-#Function call(s)
-schedule = study_time_distribute(total_minutes, due_date)
+def free_hrs_log():
+    """Option 1: Hours in class and on responsibilities"""
+    try:
+        in_class = float(input("Hours spent in class per day: "))
+        responsibility = float(input("Hours attending responsibilities a day: "))
+    except ValueError:
+            print("Error: Please enter numbers only.")
+            return None
+    free_hrs = 24 - sleep_hrs - in_class - responsibility
+    if free_hrs <= 0:
+        print("There are no free hours left in your day with your numbers!")
+        return 0
+    print(f"You have about {free_hrs:.1f} free hours per day.")
+    return free_hrs
 
-#Returning results
-for day, minutes, in schedule.items():
-    print(f"{day}: {minutes} minutes")
+def assignment_log(assignments):
+    """Option 2: assigment title, due date (mm/dd), hours needed"""
+    name = input("Assignment/Exam title: ").strip()
+    due = due_date_parse(input("Due Date (MM/DD): "))
+    if due is None:
+        print("Invalid date. Please use a MM/DD format. Ex: 12/05.")
+        return
+    try:
+        hours = float(input("Hours needed to complete: "))
+        if hours <= 0:
+            raise ValueError #find a different way
+    except ValueError:
+        print("Error: Please enter a positive number only.")
+        return
+    assignments.append({"name": name, "due": due, "hours": hours})
+    print(f"Logged '{name}'.")
+
+def study_plan_overview(assignments, free_hrs):
+    """Option 3: Look at all assignments/exams and the hrs needed to study per day."""
+    if not assignments:
+        print("Nothing has been logged.")
+        return
+    if free_hrs is None:
+        print("Set your free hours first. (Option 1) ")
+        return
+    for a in sorted(assignments, key=lambda x: x["due"]): #find a different way to iterate here.
+        print(f"\n{a['name']:%m/%d}, due({a['hours']} hrs total)")
+        schedule, error_msg = study_time_dist(a['hours'], a['due'], free_hrs)
+        if error_msg:
+            print(f" ! {error_msg}")
+            continue
+        for day, hrs in schedule.items():
+            print(f" {day}: {hrs} hrs")
+
+def main():
+    assignments, free_hours = []
+    while True:
+        print("\n --- Study Planner ---\n1. Free hours in day\n"
+              "2. Log Assignment/Exam\n3. View Current study plan\n.4 Exit")
+        choice  = input("Choose options 1-4: ")
+        if choice == "1":
+            free_hours = free_hrs_log()
+        elif choice == "2":
+            assignment_log(assignments)
+        elif choice == "3":
+            study_plan_overview(assignments, free_hours)
+        elif choice == "4":
+            print("Exiting. Goodbye!")
+            break
+        else:
+            print("Invalid Choice. Please execute again.")
+
+if __name__ == "__main__":
+    main()
