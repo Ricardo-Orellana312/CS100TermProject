@@ -1,4 +1,4 @@
-from datetime import datetime, date, timedelta
+from datetime import date, timedelta
 
 sleep_hrs = 8
 study_weekdays =  {0, 1, 2, 3, 4} #Mon-Fri; can be changed to include weekends.
@@ -22,13 +22,12 @@ def study_time_dist(hours_needed, due_date, daily_cap):
     days_left = (due_date - today).days
     if days_left <= 0:
         return None, "The deadline has passed, or, it is today."
-    study_days = [today + timedelta(days=i)]
-
-    for i in range(days_left):
-        if (today + timedelta(days=i)).weekday() in study_weekdays:
-     if not study_days:
-         return None, "No study days before deadline!"
-
+    study_days = []
+    current_day = today
+    while current_day > due_date:
+        if current_day.weekday() in study_weekdays:
+            study_days.append(current_day)
+        current_day += timedelta(days=1)
 
     per_day = hours_needed//len(study_days)
     if per_day > daily_cap:
@@ -86,10 +85,10 @@ def study_plan_overview(assignments, free_hrs):
             print(f" {day}: {hrs} hrs")
 
 def main():
-    assignments, free_hours = []
+    assignments, free_hours = [], None
     while True:
         print("\n --- Study Planner ---\n1. Free hours in day\n"
-              "2. Log Assignment/Exam\n3. View Current study plan\n.4 Exit")
+              "2. Log Assignment/Exam\n3. View Current study plan\n4. Exit")
         choice  = input("Choose options 1-4: ")
         if choice == "1":
             free_hours = free_hrs_log()
